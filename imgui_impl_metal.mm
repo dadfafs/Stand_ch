@@ -149,7 +149,8 @@ void ImGui_ImplMetal_RenderDrawData(ImDrawData* draw_data, id<MTLCommandBuffer> 
                     scissor_rect.width = MIN((int)(clip_rect.z - clip_rect.x), fb_width - scissor_rect.x);
                     scissor_rect.height = MIN((int)(clip_rect.w - clip_rect.y), fb_height - scissor_rect.y);
                     [commandEncoder setScissorRect:scissor_rect];
-                    [commandEncoder setVertexBuffer:vtx_buffer offset:0 atIndex:0];
+                    id<MTLTexture> tex = (__bridge id<MTLTexture>)(void *)(pcmd->TextureId)
+                    [commandEncoder setFragmentTexture:tex atIndex:0];
                     [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(intptr_t)pcmd->TextureId atIndex:0];
                     [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(void*)(intptr_t)pcmd->TextureId atIndex:0];
                     [commandEncoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:pcmd->ElemCount indexType:sizeof(ImDrawIdx) == 2 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32 indexBuffer:idx_buffer indexBufferOffset:pcmd->IdxOffset * sizeof(ImDrawIdx)];
