@@ -58,7 +58,7 @@ void initial_setup(){
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         //use DobbyHook, same kind of MSHookFunction but working on JIT, Dopamine!
-        DobbyHook((void *)getRealOffset(methodOffset), (void *)LActorRoot_Visible, (void **)&_LActorRoot_Visible);
+       MSHookFunction((void *)getRealOffset(methodOffset), (void *)LActorRoot_Visible, (void **)&_LActorRoot_Visible);
     });
 }
 
