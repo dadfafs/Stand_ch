@@ -35,10 +35,6 @@
 static bool show_s0 = false; // WH
 static bool show_s1 = false; // Aimbot
 
-uint64_t getRealOffset(uint64_t offset){
-    return offset; // Заглушка, так как адреса уже реальные (при необходимости замени на getAbsoluteAddress)
-}
-
 void (*_LActorRoot_Visible)(void *instance, int camp, bool bVisible, const bool forceSync);
 void LActorRoot_Visible(void *instance, int camp, bool bVisible, const bool forceSync = false) {
     if (instance != nullptr && show_s0) {
