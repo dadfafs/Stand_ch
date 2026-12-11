@@ -5,6 +5,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -12,27 +13,34 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang llvm make git libplist-dev libssl-dev
-          git clone https://github.com/ProcursusTeam/ldid.git || true
+          sudo apt-get install -y clang llvm make git libplist-dev libssl-dev wget unzip zip
+          
+          # Сборка ldid
+          rm -rf ldid
+          git clone https://github.com/ProcursusTeam/ldid.git
           cd ldid
           git submodule update --init
           make
-          sudo cp ./ldid /usr/local/bin/ || true
+          sudo cp ./ldid /usr/local/bin/
           cd ..
 
       - name: Install Theos
         run: |
           export THEOS=/opt/theos
-          sudo git clone --recursive https://github.com/theos/theos.git $THEOS || true
-          sudo chown -R $(id -u):$(id -g) $THEOS || true
+          sudo rm -rf $THEOS
+          sudo git clone --recursive https://github.com/theos/theos.git $THEOS
+          sudo chown -R $(id -u):$(id -g) $THEOS
           
       - name: Install iOS SDK for Theos
         run: |
           export THEOS=/opt/theos
           sudo mkdir -p $THEOS/sdks
-          # Убираем старую папку SDK, если она есть, чтобы избежать ошибки
           sudo rm -rf $THEOS/sdks/*
-          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks || true
+          
+          cd $THEOS/sdks
+          sudo wget https://github.com/xybp888/iOS-SDKs/raw/master/iPhoneOS14.5.sdk.zip
+          sudo unzip -q iPhoneOS14.5.sdk.zip
+          sudo rm iPhoneOS14.5.sdk.zip
 
       - name: Build
         run: |
