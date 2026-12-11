@@ -3,6 +3,7 @@
 #import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
+#import <mach/mach.h>
 
 //Imgui library
 #import "CaptainHook.h"
@@ -10,6 +11,14 @@
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
+
+//Patch library
+#import "NakanoIchika.h"
+#import "NakanoNino.h"
+#import "NakanoMiku.h"
+#import "NakanoYotsuba.h"
+#import "NakanoItsuki.h"
+#import "il2cpp.h"
 
 #define kWidth  [UIScreen mainScreen].bounds.size.width
 #define kHeight [UIScreen mainScreen].bounds.size.height
@@ -24,6 +33,36 @@
 
 static bool show_s0 = false; // WH
 static bool show_s1 = false; // Aimbot
+
+// Функция для безопасного чтения памяти
+bool ReadMemory(uintptr_t address, void *buffer, size_t size) {
+    mach_port_t port = mach_task_self();
+    vm_size_t outsize = 0;
+    kern_return_t err = vm_read_overwrite(port, (vm_address_t)address, size, (vm_address_t)buffer, &outsize);
+    return err == KERN_SUCCESS;
+}
+
+// Заготовка для WH
+void DrawESP() {
+    if (!show_s0) return;
+
+    // ЗДЕСЬ ДОЛЖЕН БЫТЬ ВАШ СПИСОК ИГРОКОВ
+    // Пример (псевдокод):
+    // uintptr_t playerList = GetPlayerListAddress();
+    // for (int i = 0; i < playerCount; i++) {
+    //     uintptr_t player = Read<uintptr_t>(playerList + i * 8);
+    //     if (!player) continue;
+    //     
+    //     // Читаем координаты (0x78 -> 0xA8 -> 0x10)
+    //     uintptr_t movement = Read<uintptr_t>(player + 0x78);
+    //     uintptr_t translation = Read<uintptr_t>(movement + 0xA8);
+    //     Vector3 pos = Read<Vector3>(translation + 0x10);
+    //     
+    //     // Переводим 3D в 2D и рисуем
+    //     ImVec2 screenPos = WorldToScreen(pos);
+    //     ImGui::GetBackgroundDrawList()->AddCircle(screenPos, 50.0f, IM_COL32(255, 0, 0, 255));
+    // }
+}
 
 static bool MenDeal = true;
 
@@ -42,7 +81,6 @@ static bool MenDeal = true;
 
     ImGui::StyleColorsClassic();
     
-    // Загрузка шрифта
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     
     ImGui_ImplMetal_Init(_device);
@@ -173,7 +211,8 @@ static bool MenDeal = true;
         
         ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
 
-        // Тут будет отрисовка прицела или круга, если понадобится
+        // Вызов отрисовки WH (пока пустой)
+        DrawESP();
 
         ImGui::Render();
         ImDrawData* draw_data = ImGui::GetDrawData();
