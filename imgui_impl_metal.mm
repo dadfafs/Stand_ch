@@ -7,7 +7,6 @@ struct ImGui_ImplMetal_Data
     id<MTLDevice>               Device;
     id<MTLCommandQueue>         CommandQueue;
     id<MTLRenderPipelineState>  PipelineState;
-    id<MTLBuffer>               VertexBuffer;
     id<MTLTexture>              FontTexture;
     id<MTLSamplerState>         FontSampler;
 };
@@ -57,7 +56,6 @@ bool ImGui_ImplMetal_Init(id<MTLDevice> device)
 void ImGui_ImplMetal_Shutdown()
 {
     ImGui_ImplMetal_Data* bd = ImGui_ImplMetal_GetBackendData();
-    IM_ASSERT(bd != NULL && "No renderer backend to shutdown, or already shutdown?");
     bd->FontTexture = nil;
     bd->FontSampler = nil;
     bd->CommandQueue = nil;
@@ -71,7 +69,6 @@ void ImGui_ImplMetal_Shutdown()
 void ImGui_ImplMetal_NewFrame(MTLRenderPassDescriptor* renderPassDescriptor)
 {
     ImGui_ImplMetal_Data* bd = ImGui_ImplMetal_GetBackendData();
-    IM_ASSERT(bd != NULL && "Did you call ImGui_ImplMetal_Init()?");
 }
 
 void ImGui_ImplMetal_RenderDrawData(ImDrawData* draw_data, id<MTLCommandBuffer> commandBuffer, id<MTLRenderCommandEncoder> commandEncoder)
@@ -100,7 +97,6 @@ void ImGui_ImplMetal_RenderDrawData(ImDrawData* draw_data, id<MTLCommandBuffer> 
                                           })";
         NSError* error = nil;
         id<MTLLibrary> library = [bd->Device newLibraryWithSource:shaderSource options:nil error:&error];
-        if (!library) return;
         id<MTLFunction> vertexFunction = [library newFunctionWithName:@"vs_main"];
         id<MTLFunction> fragmentFunction = [library newFunctionWithName:@"fs_main"];
 
@@ -149,10 +145,12 @@ void ImGui_ImplMetal_RenderDrawData(ImDrawData* draw_data, id<MTLCommandBuffer> 
                     scissor_rect.width = MIN((int)(clip_rect.z - clip_rect.x), fb_width - scissor_rect.x);
                     scissor_rect.height = MIN((int)(clip_rect.w - clip_rect.y), fb_height - scissor_rect.y);
                     [commandEncoder setScissorRect:scissor_rect];
-                    id<MTLTexture> tex = (__bridge id<MTLTexture>)(void *)(pcmd->TextureId)
+                    [commandEncoder setVertexBuffer:vtx_buffer offset:0 atIndex:0];
+                    
+                    id<MTLTexture> tex = (__bridge id<MTLTexture>)(void *)(intptr_t)pcmd->TextureId;
                     [commandEncoder setFragmentTexture:tex atIndex:0];
-                    [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(intptr_t)pcmd->TextureId atIndex:0];
-                    [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(void*)(intptr_t)pcmd->TextureId atIndex:0];
+                    
+                    [commandEncoder setFragmentSamplerState:bd->FontSampler atIndex:0];
                     [commandEncoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:pcmd->ElemCount indexType:sizeof(ImDrawIdx) == 2 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32 indexBuffer:idx_buffer indexBufferOffset:pcmd->IdxOffset * sizeof(ImDrawIdx)];
                 }
             }
