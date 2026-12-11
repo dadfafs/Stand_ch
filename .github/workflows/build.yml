@@ -12,8 +12,9 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang llvm make git
-          # Собираем ldid вручную из исходников, так как в Ubuntu его нет
+          sudo apt-get install -y clang llvm make git libplist-dev libssl-dev
+          
+          # Теперь собираем ldid
           git clone https://github.com/ProcursusTeam/ldid.git
           cd ldid
           git submodule update --init
@@ -31,7 +32,6 @@ jobs:
         run: |
           export THEOS=/opt/theos
           sudo mkdir -p $THEOS/sdks
-          # Скачиваем базовый iOS SDK, чтобы Linux знал, как компилировать
           sudo git clone https://github.com/theos/sdks.git $THEOS/sdks
 
       - name: Build
