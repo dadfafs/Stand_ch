@@ -16,6 +16,10 @@ jobs:
           sudo git clone --recursive https://github.com/theos/theos.git $THEOS
           sudo chown -R $(id -u):$(id -g) $THEOS
 
+      - name: Install ldid
+        run: |
+          brew install ldid
+
       - name: Build
         run: |
           export THEOS=/opt/theos
@@ -26,3 +30,4 @@ jobs:
         with:
           name: compiled-dylib
           path: .theos/obj/debug/*.dylib
+
