@@ -4,62 +4,21 @@ on: [push, workflow_dispatch]
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang llvm make git libplist-dev libssl-dev wget unzip zip cmake
-          
-          # Сборка ldid
-          rm -rf ldid
-          git clone https://github.com/ProcursusTeam/ldid.git
-          cd ldid
-          git submodule update --init
-          make
-          sudo cp ./ldid /usr/local/bin/
-          cd ..
-
-          # Сборка libobjc2 (для работы Objective-C на Linux)
-          rm -rf libobjc2
-          git clone https://github.com/gnustep/libobjc2.git
-          cd libobjc2
-          mkdir build
-          cd build
-          cmake .. -DCMAKE_BUILD_TYPE=Release
-          make -j$(nproc)
-          sudo make install
-          sudo ldconfig
-          cd ../..
-
       - name: Install Theos
         run: |
           export THEOS=/opt/theos
-          sudo rm -rf $THEOS
           sudo git clone --recursive https://github.com/theos/theos.git $THEOS
           sudo chown -R $(id -u):$(id -g) $THEOS
-          
-      - name: Install iOS SDK for Theos
-        run: |
-          export THEOS=/opt/theos
-          sudo mkdir -p $THEOS/sdks
-          sudo rm -rf $THEOS/sdks/*
-          cd /tmp
-          sudo rm -rf sdks-repo
-          sudo git clone --depth 1 https://github.com/theos/sdks.git sdks-repo
-          sudo cp -r sdks-repo/iPhoneOS14.5.sdk $THEOS/sdks/
 
       - name: Build
         run: |
           export THEOS=/opt/theos
-          # Добавляем пути к libobjc2
-          export CFLAGS="-I/usr/local/include"
-          export CXXFLAGS="-I/usr/local/include"
-          export LDFLAGS="-L/usr/local/lib"
           make package
 
       - name: Upload Dylib
