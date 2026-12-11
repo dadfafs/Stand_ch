@@ -1,3 +1,6 @@
+#import <MetalKit/MetalKit.h>
+#import <Metal/Metal.h>
+#import <UIKit/UIKit.h>
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
