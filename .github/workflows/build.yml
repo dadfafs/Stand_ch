@@ -13,26 +13,26 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang llvm make git libplist-dev libssl-dev
-          
-          # Теперь собираем ldid
-          git clone https://github.com/ProcursusTeam/ldid.git
+          git clone https://github.com/ProcursusTeam/ldid.git || true
           cd ldid
           git submodule update --init
           make
-          sudo cp ./ldid /usr/local/bin/
+          sudo cp ./ldid /usr/local/bin/ || true
           cd ..
 
       - name: Install Theos
         run: |
           export THEOS=/opt/theos
-          sudo git clone --recursive https://github.com/theos/theos.git $THEOS
-          sudo chown -R $(id -u):$(id -g) $THEOS
+          sudo git clone --recursive https://github.com/theos/theos.git $THEOS || true
+          sudo chown -R $(id -u):$(id -g) $THEOS || true
           
       - name: Install iOS SDK for Theos
         run: |
           export THEOS=/opt/theos
           sudo mkdir -p $THEOS/sdks
-          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks
+          # Убираем старую папку SDK, если она есть, чтобы избежать ошибки
+          sudo rm -rf $THEOS/sdks/*
+          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks || true
 
       - name: Build
         run: |
