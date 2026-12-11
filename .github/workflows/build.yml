@@ -1,0 +1,38 @@
+name: Build Dylib
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Move files to correct folders
+        run: |
+          mkdir -p 5Toubun Esp IMGUI
+          mv Nakano*.h 5Toubun/ 2>/dev/null || true
+          mv il2cpp.h dobby.h 5Toubun/ 2>/dev/null || true
+          mv CaptainHook.h ImGuiDrawView.h 2>/dev/null || true
+          mv JHPP.* JHDragView.h JHUIViewController* 2>/dev/null || true
+          mv PubgLoad.* 2>/dev/null || true
+          mv imgui*.cpp imgui*.h imconfig.h imstb_* initializer_list zzz.h 2>/dev/null || true
+          mv libdobby.a 2>/dev/null || true
+          
+      - name: Install Theos
+        run: |
+          export THEOS=/opt/theos
+          sudo git clone --recursive https://github.com/theos/theos.git $THEOS
+          sudo chown -R $(id -u):$(id -g) $THEOS
+          
+      - name: Build
+        run: |
+          export THEOS=/opt/theos
+          make package
+          
+      - name: Upload Dylib
+        uses: actions/upload-artifact@v3
+        with:
+          name: compiled-dylib
+          path: .theos/obj/debug/*.dylib
