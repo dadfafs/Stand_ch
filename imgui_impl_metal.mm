@@ -151,7 +151,7 @@ void ImGui_ImplMetal_RenderDrawData(ImDrawData* draw_data, id<MTLCommandBuffer> 
                     [commandEncoder setScissorRect:scissor_rect];
                     [commandEncoder setVertexBuffer:vtx_buffer offset:0 atIndex:0];
                     [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(intptr_t)pcmd->TextureId atIndex:0];
-                    [commandEncoder setFragmentSamplerState:bd->FontSampler atIndex:0];
+                    [commandEncoder setFragmentTexture:(__bridge id<MTLTexture>)(void*)(intptr_t)pcmd->TextureId atIndex:0];
                     [commandEncoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:pcmd->ElemCount indexType:sizeof(ImDrawIdx) == 2 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32 indexBuffer:idx_buffer indexBufferOffset:pcmd->IdxOffset * sizeof(ImDrawIdx)];
                 }
             }
