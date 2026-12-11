@@ -3,7 +3,6 @@
 #import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
-#import <substrate.h>
 
 //Imgui library
 #import "CaptainHook.h"
@@ -18,7 +17,6 @@
 #import "NakanoMiku.h"
 #import "NakanoYotsuba.h"
 #import "NakanoItsuki.h"
-#import "dobby.h"
 #import "il2cpp.h"
 
 #define kWidth  [UIScreen mainScreen].bounds.size.width
