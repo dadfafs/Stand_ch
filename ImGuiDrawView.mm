@@ -1,21 +1,16 @@
-//Require standard library
-#import <Metal/Metal.h>
-#import <MetalKit/MetalKit.h>
-#import <Foundation/Foundation.h>
-//Imgui library
-#import "Esp/CaptainHook.h"
-#import "Esp/ImGuiDrawView.h"
-#import "IMGUI/imgui.h"
-#import "IMGUI/imgui_impl_metal.h"
-#import "IMGUI/zzz.h"
+#import "CaptainHook.h"
+#import "ImGuiDrawView.h"
+#import "imgui.h"
+#import "imgui_impl_metal.h"
+#import "zzz.h"
 //Patch library
-#import "5Toubun/NakanoIchika.h"
-#import "5Toubun/NakanoNino.h"
-#import "5Toubun/NakanoMiku.h"
-#import "5Toubun/NakanoYotsuba.h"
-#import "5Toubun/NakanoItsuki.h"
-#import "5Toubun/dobby.h"
-#import "5Toubun/il2cpp.h"
+#import "NakanoIchika.h"
+#import "NakanoNino.h"
+#import "NakanoMiku.h"
+#import "NakanoYotsuba.h"
+#import "NakanoItsuki.h"
+#import "dobby.h"
+#import "il2cpp.h"
 
 #define kWidth  [UIScreen mainScreen].bounds.size.width
 #define kHeight [UIScreen mainScreen].bounds.size.height
