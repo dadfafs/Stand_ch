@@ -1,13 +1,5 @@
-//
-//  PubgLoad.m
-//  pubg
-//
-//  Created by 李良林 on 2021/2/14.
-//
-
 #import "PubgLoad.h"
 #import <UIKit/UIKit.h>
-
 #import "JHPP.h"
 #import "JHDragView.h"
 #import "ImGuiLoad.h"
@@ -20,22 +12,21 @@
 @implementation PubgLoad
 
 static PubgLoad *extraInfo;
-
 UIWindow *mainWindow;
 
 + (void)load
 {
     [super load];
- 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        // Берем самое первое окно приложения (корневое), чтобы оно не удалялось при загрузке
+    
+    // Увеличиваем задержку до 15 секунд, чтобы игра 100% загрузилась в лобби
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         mainWindow = [UIApplication sharedApplication].windows.firstObject;
         
-        extraInfo = [PubgLoad new];
-        [extraInfo initTapGes];
-        [extraInfo tapIconView];
-        [extraInfo initTapGes2];
-        [extraInfo tapIconView2];
+        // Проверяем, что окно существует
+        if (mainWindow && mainWindow.rootViewController) {
+            extraInfo = [PubgLoad new];
+            [extraInfo initTapGes];
+        }
     });
 }
 
@@ -44,33 +35,10 @@ UIWindow *mainWindow;
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] init];
     tap.numberOfTapsRequired = 2; // клика
     tap.numberOfTouchesRequired = 3; // пальца
-    [[JHPP currentViewController].view addGestureRecognizer:tap];
-    [tap addTarget:self action:@selector(tapIconView)];
-}
-
--(void)initTapGes2
-{
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] init];
-    tap.numberOfTapsRequired = 2; // клика
-    tap.numberOfTouchesRequired = 2; // пальца
-    [[JHPP currentViewController].view addGestureRecognizer:tap];
-    [tap addTarget:self action:@selector(tapIconView2)];
-}
-
--(void)tapIconView2
-{
-    if (!_vna) {
-        ImGuiDrawView *vc = [[ImGuiDrawView alloc] init];
-        _vna = vc;
-    }
- 
-    [ImGuiDrawView showChange:false];
     
-    UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
-    if (window) {
-        [window.rootViewController.view addSubview:_vna.view];
-        [window bringSubviewToFront:_vna.view];
-    }
+    // Вешаем жест на главное окно игры, а не на текущий контроллер
+    [mainWindow addGestureRecognizer:tap];
+    [tap addTarget:self action:@selector(tapIconView)];
 }
 
 -(void)tapIconView
@@ -82,10 +50,10 @@ UIWindow *mainWindow;
  
     [ImGuiDrawView showChange:true];
     
-    UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
-    if (window) {
-        [window.rootViewController.view addSubview:_vna.view];
-        [window bringSubviewToFront:_vna.view];
+    // Добавляем на главное окно, а не на контроллер
+    if (mainWindow && _vna.view) {
+        [mainWindow addSubview:_vna.view];
+        [mainWindow bringSubviewToFront:_vna.view];
     }
 }
 @end
