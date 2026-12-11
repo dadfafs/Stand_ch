@@ -11,14 +11,6 @@
 #import "imgui_impl_metal.h"
 #import "zzz.h"
 
-//Patch library
-#import "NakanoIchika.h"
-#import "NakanoNino.h"
-#import "NakanoMiku.h"
-#import "NakanoYotsuba.h"
-#import "NakanoItsuki.h"
-#import "il2cpp.h"
-
 #define kWidth  [UIScreen mainScreen].bounds.size.width
 #define kHeight [UIScreen mainScreen].bounds.size.height
 #define kScale [UIScreen mainScreen].scale
@@ -32,35 +24,6 @@
 
 static bool show_s0 = false; // WH
 static bool show_s1 = false; // Aimbot
-
-void (*_LActorRoot_Visible)(void *instance, int camp, bool bVisible, const bool forceSync);
-void LActorRoot_Visible(void *instance, int camp, bool bVisible, const bool forceSync = false) {
-    if (instance != nullptr && show_s0) {
-        if(camp == 1 || camp == 2 || camp == 110 || camp == 255) {
-            bVisible = true;
-        }
-    } 
- return _LActorRoot_Visible(instance, camp, bVisible, forceSync);
-}
-
-uint64_t methodOffset;
-
-void initial_setup(){
-    Il2CppAttach();
-
-    Il2CppMethod& getClass(const char* namespaze, const char* className);
-    uint64_t getMethod(const char* methodName, int argsCount);
-
-    Il2CppMethod methodAccess("Project.Plugins_d.dll");
-    // Подключаем хук к PlayerController Standoff 2
-    methodOffset = methodAccess.getClass("Axlebolt.Standoff.Player", "PlayerController").getMethod("get_BEAGHGCHBCAGGDH", 0);
-    
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        // Используем системный MSHookFunction
-        MSHookFunction((void *)getRealOffset(methodOffset), (void *)LActorRoot_Visible, (void **)&_LActorRoot_Visible);
-    });
-}
 
 static bool MenDeal = true;
 
@@ -79,6 +42,7 @@ static bool MenDeal = true;
 
     ImGui::StyleColorsClassic();
     
+    // Загрузка шрифта
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     
     ImGui_ImplMetal_Init(_device);
@@ -205,14 +169,11 @@ static bool MenDeal = true;
             ImGui::Text("(%.3f ms/frame (%.1f FPS))", 500.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
 
             ImGui::End();
-            initial_setup();
         }
         
         ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
 
-        if (show_s1) {
-            // Тут будет код аимбота
-        }
+        // Тут будет отрисовка прицела или круга, если понадобится
 
         ImGui::Render();
         ImDrawData* draw_data = ImGui::GetDrawData();
