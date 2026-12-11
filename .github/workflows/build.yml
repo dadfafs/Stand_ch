@@ -37,10 +37,13 @@ jobs:
           sudo mkdir -p $THEOS/sdks
           sudo rm -rf $THEOS/sdks/*
           
-          cd $THEOS/sdks
-          sudo wget https://github.com/xybp888/iOS-SDKs/raw/master/iPhoneOS14.5.sdk.zip
-          sudo unzip -q iPhoneOS14.5.sdk.zip
-          sudo rm iPhoneOS14.5.sdk.zip
+          # Клонируем официальный репозиторий theos/sdks
+          cd /tmp
+          sudo rm -rf sdks-repo
+          sudo git clone --depth 1 https://github.com/theos/sdks.git sdks-repo
+          
+          # Копируем нужный нам SDK в папку Theos
+          sudo cp -r sdks-repo/iPhoneOS14.5.sdk $THEOS/sdks/
 
       - name: Build
         run: |
