@@ -1,11 +1,17 @@
-#import <MetalKit/MetalKit.h>
+//Require standard library
 #import <Metal/Metal.h>
+#import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+#import <substrate.h>
+
+//Imgui library
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
+
 //Patch library
 #import "NakanoIchika.h"
 #import "NakanoNino.h"
@@ -18,9 +24,6 @@
 #define kWidth  [UIScreen mainScreen].bounds.size.width
 #define kHeight [UIScreen mainScreen].bounds.size.height
 #define kScale [UIScreen mainScreen].scale
-#define patch_NULL(a, b) vm(ENCRYPTOFFSET(a), strtoul(ENCRYPTHEX(b), nullptr, 0))
-#define patch(a, b) vm_unity(ENCRYPTOFFSET(a), strtoul(ENCRYPTHEX(b), nullptr, 0))
-
 
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
@@ -32,7 +35,10 @@
 static bool show_s0 = false; // WH
 static bool show_s1 = false; // Aimbot
 
-//Function for hacking/cheating is now up here. Example auto update right here (work on every version of this game)
+uint64_t getRealOffset(uint64_t offset){
+    return offset; // Заглушка, так как адреса уже реальные (при необходимости замени на getAbsoluteAddress)
+}
+
 void (*_LActorRoot_Visible)(void *instance, int camp, bool bVisible, const bool forceSync);
 void LActorRoot_Visible(void *instance, int camp, bool bVisible, const bool forceSync = false) {
     if (instance != nullptr && show_s0) {
@@ -46,24 +52,23 @@ void LActorRoot_Visible(void *instance, int camp, bool bVisible, const bool forc
 uint64_t methodOffset;
 
 void initial_setup(){
-    //Auto update using ByNameModding for il2cpp
     Il2CppAttach();
 
     Il2CppMethod& getClass(const char* namespaze, const char* className);
     uint64_t getMethod(const char* methodName, int argsCount);
 
     Il2CppMethod methodAccess("Project.Plugins_d.dll");
-    // ЗАМЕНЕНО: Теперь хук цепляется на PlayerController из Standoff 2
+    // Подключаем хук к PlayerController Standoff 2
     methodOffset = methodAccess.getClass("Axlebolt.Standoff.Player", "PlayerController").getMethod("get_BEAGHGCHBCAGGDH", 0);
+    
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        //use DobbyHook, same kind of MSHookFunction but working on JIT, Dopamine!
-       MSHookFunction((void *)getRealOffset(methodOffset), (void *)LActorRoot_Visible, (void **)&_LActorRoot_Visible);
+        // Используем системный MSHookFunction
+        MSHookFunction((void *)getRealOffset(methodOffset), (void *)LActorRoot_Visible, (void **)&_LActorRoot_Visible);
     });
 }
 
 static bool MenDeal = true;
-
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
 {
@@ -200,24 +205,19 @@ static bool MenDeal = true;
             
             ImGui::TableNextColumn();
 
-            // Наше меню
             ImGui::Checkbox("WH", &show_s0);
             ImGui::Checkbox("Aimbot", &show_s1);
 
-            ImGui::Text("Contact on Telegram:\n@little34306\nSupport: JIT!");
             ImGui::Text("(%.3f ms/frame (%.1f FPS))", 500.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
 
             ImGui::End();
-            
-            //require this one inside this to attach when first open menu
             initial_setup();
         }
         
         ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
 
-        // Aimbot (пока заглушка, просто чтобы не крашилось)
         if (show_s1) {
-            // Тут будет код аимбота, когда найдем оффсеты
+            // Тут будет код аимбота
         }
 
         ImGui::Render();
