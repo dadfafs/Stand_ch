@@ -12,13 +12,27 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang llvm ldid make git
+          sudo apt-get install -y clang llvm make git
+          # Собираем ldid вручную из исходников, так как в Ubuntu его нет
+          git clone https://github.com/ProcursusTeam/ldid.git
+          cd ldid
+          git submodule update --init
+          make
+          sudo cp ./ldid /usr/local/bin/
+          cd ..
 
       - name: Install Theos
         run: |
           export THEOS=/opt/theos
           sudo git clone --recursive https://github.com/theos/theos.git $THEOS
           sudo chown -R $(id -u):$(id -g) $THEOS
+          
+      - name: Install iOS SDK for Theos
+        run: |
+          export THEOS=/opt/theos
+          sudo mkdir -p $THEOS/sdks
+          # Скачиваем базовый iOS SDK, чтобы Linux знал, как компилировать
+          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks
 
       - name: Build
         run: |
