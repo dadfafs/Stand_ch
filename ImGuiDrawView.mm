@@ -1,14 +1,20 @@
+// ПРАВИЛЬНЫЙ ПОРЯДОК ИМПОРТОВ ДЛЯ XCODE 26
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
-#import <UIKit/UIKit.h>
-#import <Foundation/Foundation.h>
+#import <mach-o/dyld.h>
+#import <string>
 #import <substrate.h>
 
+// Imgui library
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
+
+// Patch library (должен идти последним)
 #import "il2cpp.h"
 
 @interface ImGuiDrawView () <MTKViewDelegate>
@@ -47,11 +53,11 @@ void setup_anticheat_bypass() {
 
     Il2CppMethod methodAccess("Project.Plugins_d.dll");
 
-    // Хукаем Install
+    // Хукаем Install (отключаем сканер)
     uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
     MSHookFunction((void *)getRealOffset(installOffset), (void *)Install_Hook, (void **)&_Install);
 
-    // Хукаем IsSystemDylib
+    // Хукаем IsSystemDylib (говорим что мы системный файл)
     uint64_t isSysOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
     MSHookFunction((void *)getRealOffset(isSysOffset), (void *)IsSystemDylib_Hook, (void **)&_IsSystemDylib);
 }
