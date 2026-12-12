@@ -2,17 +2,11 @@
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
-#import <mach-o/dyld.h>
-#import <string>
-#import <mach/mach.h>
-#import <libkern/OSByteOrder.h>
-
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
-#import "il2cpp.h"
 
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
@@ -20,42 +14,9 @@
 @end
 
 @implementation ImGuiDrawView
-
 static bool show_wh = false;
 static bool show_aim = false;
 static bool MenDeal = false;
-
-// --- БЕЗОПАСНЫЙ ПАТЧ АНТИЧИТА ---
-uintptr_t get_unity_address(uint64_t offset) {
-    const char *fileName = "UnityFramework";
-    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
-        const char *name = _dyld_get_image_name(i);
-        if (name && strstr(name, fileName)) {
-            return _dyld_get_image_vmaddr_slide(i) + offset;
-        }
-    }
-    return 0;
-}
-
-void patch_anticheat() {
-    Il2CppAttach();
-    Il2CppMethod& getClass(const char* namespaze, const char* className);
-    uint64_t getMethod(const char* methodName, int argsCount);
-    Il2CppMethod methodAccess("Project.Plugins_d.dll");
-
-    // Патчим IsSystemDylib, чтобы он всегда возвращал true (не палил наш dylib)
-    uint64_t offset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
-    uintptr_t address = get_unity_address(offset);
-    
-    if (address) {
-        mach_port_t port = mach_task_self();
-        vm_protect(port, (mach_vm_address_t)address, 8, false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
-        // mov w0, #1 (возврат true) ; ret (выход)
-        uint32_t code[2] = {0x52800020, 0xD65F03C0};
-        vm_write(port, (mach_vm_address_t)address, (vm_offset_t)code, 8);
-        vm_protect(port, (mach_vm_address_t)address, 8, false, VM_PROT_READ | VM_PROT_EXECUTE);
-    }
-}
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil {
     self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
@@ -69,12 +30,6 @@ void patch_anticheat() {
     ImGui::StyleColorsClassic();
     io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     ImGui_ImplMetal_Init(_device);
-
-    // Запускаем патч, когда меню первый раз инициализируется (игра уже точно загружена)
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        patch_anticheat();
-    });
     return self;
 }
 
