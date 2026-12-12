@@ -5,7 +5,6 @@
 @interface PubgLoad()
 @property (nonatomic, strong) ImGuiDrawView *vna;
 @property (nonatomic, strong) UIImageView *floatingIcon;
-@property (nonatomic, strong) NSTimer *spawnTimer;
 @end
 
 @implementation PubgLoad
@@ -15,27 +14,19 @@ static PubgLoad *extraInfo;
 + (void)load
 {
     [super load];
-    extraInfo = [PubgLoad new];
-    // Запускаем таймер, который будет пытаться создать иконку каждые 2 секунды, пока не получится
-    extraInfo.spawnTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 target:extraInfo selector:@selector(trySpawn) userInfo:nil repeats:YES];
+    
+    // Ждем 10 секунд после запуска, чтобы игра точно прогрузила главное окно
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        extraInfo = [PubgLoad new];
+        [extraInfo createIcon];
+    });
 }
 
-- (void)trySpawn {
-    // Берем активное окно (с ним точно не промахнемся)
-    UIWindow *window = [UIApplication sharedApplication].keyWindow;
-    if (!window) {
-        for (UIWindow *w in [UIApplication sharedApplication].windows) {
-            if (w.isKeyWindow) { window = w; break; }
-        }
-    }
+- (void)createIcon {
+    // Берем самое первое окно (корневое), которое не исчезает
+    UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
     if (!window) return;
 
-    if (_floatingIcon) {
-        [window bringSubviewToFront:_floatingIcon];
-        return; 
-    }
-
-    // Создаем кнопку
     CGFloat size = 60.0;
     CGFloat startX = window.bounds.size.width - size - 20;
     CGFloat startY = window.bounds.size.height / 2;
@@ -47,13 +38,16 @@ static PubgLoad *extraInfo;
     _floatingIcon.userInteractionEnabled = YES;
     _floatingIcon.contentMode = UIViewContentModeScaleAspectFit;
     
+    // Перетаскивание
     UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     [_floatingIcon addGestureRecognizer:panGesture];
     
+    // Нажатие (открытие меню)
     UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     [_floatingIcon addGestureRecognizer:tapGesture];
     
     [window addSubview:_floatingIcon];
+    [window bringSubviewToFront:_floatingIcon];
 }
 
 - (void)handlePan:(UIPanGestureRecognizer *)pan {
@@ -65,12 +59,13 @@ static PubgLoad *extraInfo;
 - (void)handleTap:(UITapGestureRecognizer *)tap {
     if (!_vna) {
         _vna = [[ImGuiDrawView alloc] init];
-        UIWindow *window = [UIApplication sharedApplication].keyWindow;
+        UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
         [window addSubview:_vna.view];
     }
     
-    _vna.view.hidden = !_vna.view.hidden;
-    [ImGuiDrawView showChange:!_vna.view.hidden];
+    // Показываем меню
+    _vna.view.hidden = NO;
+    [ImGuiDrawView showChange:YES];
 }
 
 @end
