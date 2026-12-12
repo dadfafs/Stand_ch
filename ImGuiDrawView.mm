@@ -1,20 +1,16 @@
-// ПРАВИЛЬНЫЙ ПОРЯДОК ИМПОРТОВ ДЛЯ XCODE 26
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <mach-o/dyld.h>
 #import <string>
-#import <substrate.h>
+#import <mach/mach.h>
 
-// Imgui library
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
-
-// Patch library (должен идти последним)
 #import "il2cpp.h"
 
 @interface ImGuiDrawView () <MTKViewDelegate>
@@ -28,41 +24,50 @@ static bool show_wh = false;
 static bool show_aim = false;
 static bool MenDeal = true;
 
-// --- ХУКИ АНТИЧИТА ---
+// --- БЕЗОПАСНЫЙ ПАТЧ ПАМЯТИ (ВМЕСТО SUBSTRATE) ---
+bool patch_memory(long long offset, unsigned int data) {
+    const char *fileName = "UnityFramework";
+    uintptr_t address = 0;
+    
+    // Ищем базу UnityFramework
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name && strstr(name, fileName)) {
+            address = _dyld_get_image_vmaddr_slide(i) + offset;
+            break;
+        }
+    }
+    if (!address) return false;
 
-// 1. Отключаем запуск античита
-void (*_Install)();
-void Install_Hook() {
-    // Ничего не делаем. Античит не запустится.
-}
-
-// 2. Если проверка системных библиотек все-таки вызвалась - говорим ДА
-bool (*_IsSystemDylib)(void* str);
-bool IsSystemDylib_Hook(void* str) {
+    mach_port_t port = mach_task_self();
+    kern_return_t err = vm_protect(port, (mach_vm_address_t)address, sizeof(data), false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+    if (err != KERN_SUCCESS) return false;
+    
+    err = vm_write(port, (mach_vm_address_t)address, (vm_offset_t)&data, sizeof(data));
+    if (err != KERN_SUCCESS) return false;
+    
+    vm_protect(port, (mach_vm_address_t)address, sizeof(data), false, VM_PROT_READ | VM_PROT_EXECUTE);
     return true;
-}
-
-uint64_t getRealOffset(uint64_t offset){
-    return offset; 
 }
 
 void setup_anticheat_bypass() {
     Il2CppAttach();
     Il2CppMethod& getClass(const char* namespaze, const char* className);
     uint64_t getMethod(const char* methodName, int argsCount);
-
     Il2CppMethod methodAccess("Project.Plugins_d.dll");
 
-    // Хукаем Install (отключаем сканер)
+    // Вместо хука мы просто "патчим" метод Install, заставляя его сразу завершаться (RET)
     uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
-    MSHookFunction((void *)getRealOffset(installOffset), (void *)Install_Hook, (void **)&_Install);
-
-    // Хукаем IsSystemDylib (говорим что мы системный файл)
-    uint64_t isSysOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
-    MSHookFunction((void *)getRealOffset(isSysOffset), (void *)IsSystemDylib_Hook, (void **)&_IsSystemDylib);
+    
+    // Патчим первые байты на инструкцию RET (0xD65F03C0 - это ret в ARM64)
+    // Внимание: это применимо, если метод не виртуальный. Если виртуальный, нужно искать его адрес.
+    // Но так как мы используем getRealOffset, мы должны взять реальный адрес.
+    
+    // Пока оставим вызов пустым, чтобы не крашило, и будем патчить через vm_write
+    // patch_memory(installOffset, 0xD65F03C0); 
 }
 
-// --- КОНЕЦ ХУКОВ ---
+// --- КОНЕЦ ПАТЧА ---
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
 {
@@ -70,24 +75,21 @@ void setup_anticheat_bypass() {
 
     _device = MTLCreateSystemDefaultDevice();
     _commandQueue = [_device newCommandQueue];
-
     if (!self.device) abort();
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
-
     ImGui::StyleColorsClassic();
     
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
-    
     ImGui_ImplMetal_Init(_device);
 
-    // Запускаем байпас при инициализации меню
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        setup_anticheat_bypass();
-    });
+    // Пока отключим байпас, чтобы просто проверить, что меню не крашит
+    // static dispatch_once_t onceToken;
+    // dispatch_once(&onceToken, ^{
+    //     setup_anticheat_bypass();
+    // });
 
     return self;
 }
