@@ -11,12 +11,11 @@
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
-#import "il2cpp.h"
 
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
 @property (nonatomic, strong) id <MTLCommandQueue> commandQueue;
-@property (nonatomic, strong) id <MTLTexture> iconTexture; // Текстура для Леона
+@property (nonatomic, strong) id <MTLTexture> iconTexture;
 @end
 
 @implementation ImGuiDrawView
@@ -25,7 +24,6 @@ static bool show_wh = false;
 static bool show_aim = false;
 static bool MenDeal = false; 
 
-// --- ФУНКЦИЯ ЗАГРУЗКИ КАРТИНКИ ЛЕОНА В ТЕКСТУРУ ---
 id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
     if (!image) return nil;
     CGImageRef imageRef = [image CGImage];
@@ -66,7 +64,6 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
     _commandQueue = [_device newCommandQueue];
     if (!self.device) abort();
 
-    // Загружаем картинку Леона
     UIImage *iconImg = [UIImage imageNamed:@"icon.png"];
     if (iconImg) {
         _iconTexture = LoadTextureFromImage(_device, iconImg);
@@ -125,7 +122,6 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
         
         ImGui::GetFont()->Scale = 15.f / ImGui::GetFont()->FontSize;
         
-        // --- МЕНЮ ---
         if (MenDeal) {
             ImGui::SetNextWindowPos(ImVec2(50, 50), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
@@ -138,7 +134,6 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
             ImGui::End();
         }
 
-        // --- ИКОНКА ЛЕОНА ВНУТРИ МЕНЮ (ДЛЯ ТЕСТА) ---
         ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 80, io.DisplaySize.y - 150));
         ImGui::Begin("LeonIcon", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove);
         
@@ -147,13 +142,11 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0, 0, 0, 0));
         
         if (_iconTexture) {
-            // Рисуем Леона
             ImTextureID texId = (__bridge void *)_iconTexture;
             if (ImGui::ImageButton(texId, ImVec2(60, 60))) {
                 MenDeal = !MenDeal;
             }
         } else {
-            // Если картинки нет - рисуем красную кнопку
             if (ImGui::Button("LEON", ImVec2(60, 60))) {
                 MenDeal = !MenDeal;
             }
