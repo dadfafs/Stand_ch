@@ -35,7 +35,7 @@ UIWindow *mainWindow;
     _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake(startX, startY, size, size)];
     
     // Ищем нашу картинку webp
-    UIImage *img = [UIImage imageNamed:@"IMG_2635.webp"];
+    UIImage *img = [UIImage imageNamed:@"icon.png"];
     if (!img) img = [UIImage systemImageNamed:@"gamecontroller.fill"];
     _floatingIcon.image = img;
     
