@@ -1,0 +1,8 @@
+Package: com.drop.standoffmod
+Name: Standoff 2 Mod Menu
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Custom menu for Drop
+Maintainer: Drop
+Author: Drop
+Section: Tweaks
