@@ -22,14 +22,12 @@
 
 static bool show_wh = false;
 static bool show_aim = false;
-static bool MenDeal = true;
+static bool MenDeal = false; // По умолчанию меню закрыто
 
-// --- БЕЗОПАСНЫЙ ПАТЧ ПАМЯТИ (ВМЕСТО SUBSTRATE) ---
+// Безопасный патч памяти (без Substrate)
 bool patch_memory(long long offset, unsigned int data) {
     const char *fileName = "UnityFramework";
     uintptr_t address = 0;
-    
-    // Ищем базу UnityFramework
     for (uint32_t i = 0; i < _dyld_image_count(); i++) {
         const char *name = _dyld_get_image_name(i);
         if (name && strstr(name, fileName)) {
@@ -56,18 +54,10 @@ void setup_anticheat_bypass() {
     uint64_t getMethod(const char* methodName, int argsCount);
     Il2CppMethod methodAccess("Project.Plugins_d.dll");
 
-    // Вместо хука мы просто "патчим" метод Install, заставляя его сразу завершаться (RET)
-    uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
-    
-    // Патчим первые байты на инструкцию RET (0xD65F03C0 - это ret в ARM64)
-    // Внимание: это применимо, если метод не виртуальный. Если виртуальный, нужно искать его адрес.
-    // Но так как мы используем getRealOffset, мы должны взять реальный адрес.
-    
-    // Пока оставим вызов пустым, чтобы не крашило, и будем патчить через vm_write
+    // Отключаем античит (пока закомментировано, чтобы игра не крашилась)
+    // uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
     // patch_memory(installOffset, 0xD65F03C0); 
 }
-
-// --- КОНЕЦ ПАТЧА ---
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
 {
@@ -85,11 +75,10 @@ void setup_anticheat_bypass() {
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     ImGui_ImplMetal_Init(_device);
 
-    // Пока отключим байпас, чтобы просто проверить, что меню не крашит
-    // static dispatch_once_t onceToken;
-    // dispatch_once(&onceToken, ^{
-    //     setup_anticheat_bypass();
-    // });
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        setup_anticheat_bypass();
+    });
 
     return self;
 }
@@ -151,10 +140,14 @@ void setup_anticheat_bypass() {
         ImFont* font = ImGui::GetFont();
         font->Scale = 15.f / font->FontSize;
         
+        // Отрисовка меню
         if (MenDeal) {
             ImGui::SetNextWindowPos(ImVec2(50, 50), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
-            ImGui::Begin("Standoff 2 Mod Menu", &MenDeal);
+            
+            ImGui::Begin("Standoff 2 Mod Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+            ImGui::Text("Standoff 2 Mod Menu");
+            ImGui::Separator();
             ImGui::Checkbox("WH", &show_wh);
             ImGui::Checkbox("Aimbot", &show_aim);
             ImGui::End();
