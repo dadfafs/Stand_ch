@@ -9,36 +9,58 @@
 @end
 
 @implementation PubgLoad
+
+// Глобальная переменная, чтобы объект не удалялся из памяти
+static PubgLoad *extraInfo = nil;
+
 + (void)load {
     [super load];
-    // Ждем 12 секунд, чтобы игра точно прогрузила главное окно
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        UIWindow *mainWindow = [UIApplication sharedApplication].windows.firstObject;
+    
+    // Ждем 10 секунд, чтобы игра прогрузила окно
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        // Ищем главное окно
+        UIWindow *mainWindow = nil;
+        for (UIWindow *window in [UIApplication sharedApplication].windows) {
+            if (window.isKeyWindow) {
+                mainWindow = window;
+                break;
+            }
+        }
         if (!mainWindow) return;
         
-        PubgLoad *loader = [PubgLoad new];
-        [loader createOverlay:mainWindow];
+        // СОХРАНЯЕМ объект в статическую переменную, чтобы он не удалился
+        extraInfo = [PubgLoad new];
+        [extraInfo createOverlay:mainWindow];
     });
 }
 
 - (void)createOverlay:(UIWindow *)mainWindow {
     _overlayWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-    _overlayWindow.windowLevel = UIWindowLevelAlert + 1; // Поверх всех окон
+    _overlayWindow.windowLevel = UIWindowLevelAlert + 1;
     _overlayWindow.backgroundColor = [UIColor clearColor];
     _overlayWindow.rootViewController = [[UIViewController alloc] init];
     _overlayWindow.rootViewController.view.backgroundColor = [UIColor clearColor];
     [_overlayWindow makeKeyAndVisible];
 
-    // Создаем иконку
     CGFloat size = 60.0;
-    _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake([UIScreen mainScreen].bounds.size.width - size - 20, [UIScreen mainScreen].bounds.size.height / 2, size, size)];
+    CGFloat startX = [UIScreen mainScreen].bounds.size.width - size - 20;
+    CGFloat startY = [UIScreen mainScreen].bounds.size.height / 2;
+    
+    _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake(startX, startY, size, size)];
+    
+    // Пытаемся загрузить картинку, если нет - используем системную иконку (геймпад)
     UIImage *img = [UIImage imageNamed:@"icon.png"];
-    if (!img) img = [UIImage systemImageNamed:@"gamecontroller.fill"];
+    if (!img) {
+        img = [UIImage systemImageNamed:@"gamecontroller.fill"];
+    }
     _floatingIcon.image = img;
+    _floatingIcon.tintColor = [UIColor redColor]; // Красим иконку в красный, чтобы было видно
     _floatingIcon.userInteractionEnabled = YES;
     _floatingIcon.contentMode = UIViewContentModeScaleAspectFit;
+    _floatingIcon.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.5]; // Полупрозрачный фон
+    _floatingIcon.layer.cornerRadius = size / 2; // Круглая кнопка
+    _floatingIcon.clipsToBounds = YES;
     
-    // Жесты (движение и нажатие)
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     [_floatingIcon addGestureRecognizer:pan];
@@ -57,11 +79,10 @@
     if (!_vna) {
         _vna = [[ImGuiDrawView alloc] init];
         [_overlayWindow.rootViewController.view addSubview:_vna.view];
-        _vna.view.hidden = YES; // Изначально меню скрыто
+        _vna.view.hidden = YES;
         [ImGuiDrawView showChange:NO];
     }
     
-    // Переключаем видимость меню
     BOOL isHidden = _vna.view.hidden;
     _vna.view.hidden = !isHidden;
     [ImGuiDrawView showChange:isHidden];
