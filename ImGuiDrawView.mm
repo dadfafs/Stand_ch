@@ -16,15 +16,17 @@
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
 @property (nonatomic, strong) id <MTLCommandQueue> commandQueue;
+@property (nonatomic, strong) id <MTLTexture> leonTexture;
 @end
 
 @implementation ImGuiDrawView
 
 static bool show_wh = false;
 static bool show_aim = false;
-static bool MenDeal = false; // По умолчанию меню закрыто
+static bool MenDeal = false; 
+static bool iconClicked = false;
 
-// Безопасный патч памяти (без Substrate)
+// --- БЕЗОПАСНЫЙ ПАТЧ АНТИЧИТА ---
 bool patch_memory(long long offset, unsigned int data) {
     const char *fileName = "UnityFramework";
     uintptr_t address = 0;
@@ -38,13 +40,10 @@ bool patch_memory(long long offset, unsigned int data) {
     if (!address) return false;
 
     mach_port_t port = mach_task_self();
-    kern_return_t err = vm_protect(port, (mach_vm_address_t)address, sizeof(data), false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
-    if (err != KERN_SUCCESS) return false;
-    
-    err = vm_write(port, (mach_vm_address_t)address, (vm_offset_t)&data, sizeof(data));
-    if (err != KERN_SUCCESS) return false;
-    
-    vm_protect(port, (mach_vm_address_t)address, sizeof(data), false, VM_PROT_READ | VM_PROT_EXECUTE);
+    vm_protect(port, (mach_vm_address_t)address, 4, false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+    unsigned int retInstruction = 0xD65F03C0; // RET
+    vm_write(port, (mach_vm_address_t)address, (vm_offset_t)&retInstruction, 4);
+    vm_protect(port, (mach_vm_address_t)address, 4, false, VM_PROT_READ | VM_PROT_EXECUTE);
     return true;
 }
 
@@ -53,10 +52,8 @@ void setup_anticheat_bypass() {
     Il2CppMethod& getClass(const char* namespaze, const char* className);
     uint64_t getMethod(const char* methodName, int argsCount);
     Il2CppMethod methodAccess("Project.Plugins_d.dll");
-
-    // Отключаем античит (пока закомментировано, чтобы игра не крашилась)
-    // uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
-    // patch_memory(installOffset, 0xD65F03C0); 
+    uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
+    patch_memory(installOffset, 0xD65F03C0); 
 }
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
@@ -75,6 +72,7 @@ void setup_anticheat_bypass() {
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     ImGui_ImplMetal_Init(_device);
 
+    // Запускаем байпас
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         setup_anticheat_bypass();
@@ -128,9 +126,6 @@ void setup_anticheat_bypass() {
     
     id<MTLCommandBuffer> commandBuffer = [self.commandQueue commandBuffer];
 
-    if (MenDeal) [self.view setUserInteractionEnabled:YES];
-    else [self.view setUserInteractionEnabled:NO];
-
     MTLRenderPassDescriptor* renderPassDescriptor = view.currentRenderPassDescriptor;
     if (renderPassDescriptor != nil) {
         id <MTLRenderCommandEncoder> renderEncoder = [commandBuffer renderCommandEncoderWithDescriptor:renderPassDescriptor];
@@ -140,7 +135,18 @@ void setup_anticheat_bypass() {
         ImFont* font = ImGui::GetFont();
         font->Scale = 15.f / font->FontSize;
         
-        // Отрисовка меню
+        // --- ИКОНКА ЛЕОНА (ВСЕГДА ВИДИМА) ---
+        // Рисуем кнопку в правом нижнем углу (размер 60х60)
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 80, io.DisplaySize.y - 150));
+        ImGui::Begin("LeonIcon", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove);
+        
+        // Рисуем кружок (или текст), так как картинку сложно загрузить
+        if (ImGui::Button("LEON", ImVec2(60, 60))) {
+            MenDeal = !MenDeal; // Клик переключает меню
+        }
+        ImGui::End();
+
+        // --- МЕНЮ ---
         if (MenDeal) {
             ImGui::SetNextWindowPos(ImVec2(50, 50), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
