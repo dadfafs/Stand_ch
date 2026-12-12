@@ -1,6 +1,50 @@
 #import "PubgLoad.h"
 #import <UIKit/UIKit.h>
+#import <mach-o/dyld.h>
+#import <mach/mach.h>
 #import "ImGuiDrawView.h"
+#import "il2cpp.h"
+
+// --- БЕЗОПАСНЫЙ ПАТЧ АНТИЧИТА ---
+void patch_anticheat_early() {
+    Il2CppAttach();
+    Il2CppMethod& getClass(const char* namespaze, const char* className);
+    uint64_t getMethod(const char* methodName, int argsCount);
+    Il2CppMethod methodAccess("Project.Plugins_d.dll");
+
+    // Патчим Install (отключаем сканер) и IsSystemDylib (говорим что мы системные)
+    uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
+    uint64_t isSysOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
+    
+    const char *fileName = "UnityFramework";
+    uintptr_t baseAddr = 0;
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name && strstr(name, fileName)) {
+            baseAddr = _dyld_get_image_vmaddr_slide(i);
+            break;
+        }
+    }
+    
+    if (baseAddr) {
+        mach_port_t port = mach_task_self();
+        
+        // Патчим Install (RET)
+        uintptr_t addr1 = baseAddr + installOffset;
+        vm_protect(port, (mach_vm_address_t)addr1, 4, false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+        unsigned int ret = 0xD65F03C0; 
+        vm_write(port, (mach_vm_address_t)addr1, (vm_offset_t)&ret, 4);
+        vm_protect(port, (mach_vm_address_t)addr1, 4, false, VM_PROT_READ | VM_PROT_EXECUTE);
+
+        // Патчим IsSystemDylib (mov w0, #1; ret)
+        uintptr_t addr2 = baseAddr + isSysOffset;
+        vm_protect(port, (mach_vm_address_t)addr2, 8, false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+        uint32_t code[2] = {0x52800020, 0xD65F03C0};
+        vm_write(port, (mach_vm_address_t)addr2, (vm_offset_t)code, 8);
+        vm_protect(port, (mach_vm_address_t)addr2, 8, false, VM_PROT_READ | VM_PROT_EXECUTE);
+    }
+}
+// --------------------------------
 
 @interface PubgLoad()
 @property (nonatomic, strong) UIWindow *overlayWindow;
@@ -9,26 +53,21 @@
 @end
 
 @implementation PubgLoad
-
-// Глобальная переменная, чтобы объект не удалялся из памяти
 static PubgLoad *extraInfo = nil;
 
 + (void)load {
     [super load];
     
-    // Ждем 10 секунд, чтобы игра прогрузила окно
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        // Ищем главное окно
-        UIWindow *mainWindow = nil;
-        for (UIWindow *window in [UIApplication sharedApplication].windows) {
-            if (window.isKeyWindow) {
-                mainWindow = window;
-                break;
-            }
-        }
+    // 1. ПАТЧИМ АНТИЧИТ ЧЕРЕЗ 5 СЕКУНД (когда движок загрузился, но сканер еще не сработал)
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        patch_anticheat_early();
+    });
+
+    // 2. ПОКАЗЫВАЕМ ИКОНКУ ЧЕРЕЗ 12 СЕКУНД
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIWindow *mainWindow = [UIApplication sharedApplication].windows.firstObject;
         if (!mainWindow) return;
         
-        // СОХРАНЯЕМ объект в статическую переменную, чтобы он не удалился
         extraInfo = [PubgLoad new];
         [extraInfo createOverlay:mainWindow];
     });
@@ -43,22 +82,16 @@ static PubgLoad *extraInfo = nil;
     [_overlayWindow makeKeyAndVisible];
 
     CGFloat size = 60.0;
-    CGFloat startX = [UIScreen mainScreen].bounds.size.width - size - 20;
-    CGFloat startY = [UIScreen mainScreen].bounds.size.height / 2;
+    _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake([UIScreen mainScreen].bounds.size.width - size - 20, [UIScreen mainScreen].bounds.size.height / 2, size, size)];
     
-    _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake(startX, startY, size, size)];
-    
-    // Пытаемся загрузить картинку, если нет - используем системную иконку (геймпад)
-    UIImage *img = [UIImage imageNamed:@"icon.png"];
-    if (!img) {
-        img = [UIImage systemImageNamed:@"gamecontroller.fill"];
-    }
+    // Временно используем системную иконку геймпада
+    UIImage *img = [UIImage systemImageNamed:@"gamecontroller.fill"];
     _floatingIcon.image = img;
-    _floatingIcon.tintColor = [UIColor redColor]; // Красим иконку в красный, чтобы было видно
+    _floatingIcon.tintColor = [UIColor redColor]; 
     _floatingIcon.userInteractionEnabled = YES;
     _floatingIcon.contentMode = UIViewContentModeScaleAspectFit;
-    _floatingIcon.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.5]; // Полупрозрачный фон
-    _floatingIcon.layer.cornerRadius = size / 2; // Круглая кнопка
+    _floatingIcon.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.5];
+    _floatingIcon.layer.cornerRadius = size / 2;
     _floatingIcon.clipsToBounds = YES;
     
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
