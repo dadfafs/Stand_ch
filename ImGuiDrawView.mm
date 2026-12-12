@@ -5,7 +5,7 @@
 #import <mach-o/dyld.h>
 #import <string>
 #import <mach/mach.h>
-#import <CoreGraphics/CoreGraphics.h>
+#import <libkern/OSByteOrder.h>
 
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
@@ -17,72 +17,64 @@
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
 @property (nonatomic, strong) id <MTLCommandQueue> commandQueue;
-@property (nonatomic, strong) id <MTLTexture> iconTexture; // Текстура для иконки
 @end
 
 @implementation ImGuiDrawView
 
 static bool show_wh = false;
 static bool show_aim = false;
-static bool MenDeal = true; 
+static bool MenDeal = false;
 
-// --- ФУНКЦИЯ ЗАГРУЗКИ КАРТИНКИ В ТЕКСТУРУ ---
-id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
-    if (!image) return nil;
-    CGImageRef imageRef = [image CGImage];
-    if (!imageRef) return nil;
-    
-    NSUInteger width = CGImageGetWidth(imageRef);
-    NSUInteger height = CGImageGetHeight(imageRef);
-    if (width == 0 || height == 0) return nil;
-    
-    NSUInteger bytesPerPixel = 4;
-    NSUInteger bytesPerRow = bytesPerPixel * width;
-    NSUInteger bitsPerComponent = 8;
-    unsigned char *rawData = (unsigned char *)calloc(height * bytesPerRow, sizeof(unsigned char));
-    
-    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    CGContextRef context = CGBitmapContextCreate(rawData, width, height, bitsPerComponent, bytesPerRow, colorSpace, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(colorSpace);
-    
-    CGContextDrawImage(context, CGRectMake(0, 0, width, height), imageRef);
-    CGContextRelease(context);
-    
-    MTLTextureDescriptor *textureDescriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:width height:height mipmapped:NO];
-    textureDescriptor.usage = MTLTextureUsageShaderRead;
-    textureDescriptor.storageMode = MTLStorageModeShared;
-    
-    id<MTLTexture> texture = [device newTextureWithDescriptor:textureDescriptor];
-    [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:rawData bytesPerRow:bytesPerRow];
-    
-    free(rawData);
-    return texture;
+// --- БЕЗОПАСНЫЙ ПАТЧ АНТИЧИТА ---
+uintptr_t get_unity_address(uint64_t offset) {
+    const char *fileName = "UnityFramework";
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name && strstr(name, fileName)) {
+            return _dyld_get_image_vmaddr_slide(i) + offset;
+        }
+    }
+    return 0;
 }
 
-// --- КОНЕЦ ФУНКЦИИ ---
+void patch_anticheat() {
+    Il2CppAttach();
+    Il2CppMethod& getClass(const char* namespaze, const char* className);
+    uint64_t getMethod(const char* methodName, int argsCount);
+    Il2CppMethod methodAccess("Project.Plugins_d.dll");
 
-- (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
-{
+    // Патчим IsSystemDylib, чтобы он всегда возвращал true (не палил наш dylib)
+    uint64_t offset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
+    uintptr_t address = get_unity_address(offset);
+    
+    if (address) {
+        mach_port_t port = mach_task_self();
+        vm_protect(port, (mach_vm_address_t)address, 8, false, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+        // mov w0, #1 (возврат true) ; ret (выход)
+        uint32_t code[2] = {0x52800020, 0xD65F03C0};
+        vm_write(port, (mach_vm_address_t)address, (vm_offset_t)code, 8);
+        vm_protect(port, (mach_vm_address_t)address, 8, false, VM_PROT_READ | VM_PROT_EXECUTE);
+    }
+}
+
+- (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil {
     self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
-
     _device = MTLCreateSystemDefaultDevice();
     _commandQueue = [_device newCommandQueue];
     if (!self.device) abort();
-
-    // Загружаем картинку Леона
-    UIImage *iconImg = [UIImage imageNamed:@"icon.png"];
-    if (iconImg) {
-        _iconTexture = LoadTextureFromImage(_device, iconImg);
-    }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     ImGui::StyleColorsClassic();
-    
-    ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
+    io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
     ImGui_ImplMetal_Init(_device);
 
+    // Запускаем патч, когда меню первый раз инициализируется (игра уже точно загружена)
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        patch_anticheat();
+    });
     return self;
 }
 
@@ -90,9 +82,7 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
 - (MTKView *)mtkView { return (MTKView *)self.view; }
 
 - (void)loadView {
-    CGFloat w = [UIScreen mainScreen].bounds.size.width;
-    CGFloat h = [UIScreen mainScreen].bounds.size.height;
-    self.view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    self.view = [[MTKView alloc] initWithFrame:[UIScreen mainScreen].bounds];
 }
 
 - (void)viewDidLoad {
@@ -105,16 +95,10 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
 
 - (void)updateIOWithTouchEvent:(UIEvent *)event {
     UITouch *anyTouch = event.allTouches.anyObject;
-    CGPoint touchLocation = [anyTouch locationInView:self.view];
+    CGPoint loc = [anyTouch locationInView:self.view];
     ImGuiIO &io = ImGui::GetIO();
-    io.MousePos = ImVec2(touchLocation.x, touchLocation.y);
-    BOOL hasActiveTouch = NO;
-    for (UITouch *touch in event.allTouches) {
-        if (touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) {
-            hasActiveTouch = YES; break;
-        }
-    }
-    io.MouseDown[0] = hasActiveTouch;
+    io.MousePos = ImVec2(loc.x, loc.y);
+    io.MouseDown[0] = (anyTouch.phase != UITouchPhaseEnded && anyTouch.phase != UITouchPhaseCancelled);
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self updateIOWithTouchEvent:event]; }
@@ -123,68 +107,33 @@ id<MTLTexture> LoadTextureFromImage(id<MTLDevice> device, UIImage *image) {
 
 - (void)drawInMTKView:(MTKView*)view {
     ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize.x = view.bounds.size.width;
-    io.DisplaySize.y = view.bounds.size.height;
-    CGFloat framebufferScale = view.window.screen.scale ?: UIScreen.mainScreen.scale;
-    io.DisplayFramebufferScale = ImVec2(framebufferScale, framebufferScale);
-    io.DeltaTime = 1 / float(view.preferredFramesPerSecond ?: 120);
+    io.DisplaySize = ImVec2(view.bounds.size.width, view.bounds.size.height);
+    io.DisplayFramebufferScale = ImVec2(UIScreen.mainScreen.scale, UIScreen.mainScreen.scale);
+    io.DeltaTime = 1 / 60.0f;
     
     id<MTLCommandBuffer> commandBuffer = [self.commandQueue commandBuffer];
-
-    if (MenDeal) [self.view setUserInteractionEnabled:YES];
-    else [self.view setUserInteractionEnabled:NO];
-
-    MTLRenderPassDescriptor* renderPassDescriptor = view.currentRenderPassDescriptor;
-    if (renderPassDescriptor != nil) {
-        id <MTLRenderCommandEncoder> renderEncoder = [commandBuffer renderCommandEncoderWithDescriptor:renderPassDescriptor];
-        ImGui_ImplMetal_NewFrame(renderPassDescriptor);
+    MTLRenderPassDescriptor* desc = view.currentRenderPassDescriptor;
+    if (desc != nil) {
+        id <MTLRenderCommandEncoder> encoder = [commandBuffer renderCommandEncoderWithDescriptor:desc];
+        ImGui_ImplMetal_NewFrame(desc);
         ImGui::NewFrame();
         
-        ImFont* font = ImGui::GetFont();
-        font->Scale = 15.f / font->FontSize;
+        ImGui::GetFont()->Scale = 15.f / ImGui::GetFont()->FontSize;
         
-        // --- МЕНЮ ---
         if (MenDeal) {
             ImGui::SetNextWindowPos(ImVec2(50, 50), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
-            
             ImGui::Begin("Standoff 2 Mod Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
-            ImGui::Text("Standoff 2 Mod Menu");
+            ImGui::Text("MENU");
             ImGui::Separator();
             ImGui::Checkbox("WH", &show_wh);
             ImGui::Checkbox("Aimbot", &show_aim);
             ImGui::End();
         }
-
-        // --- ИКОНКА ЛЕОНА ---
-        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 80, io.DisplaySize.y - 150));
-        ImGui::Begin("LeonIcon", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove);
-        
-        // Делаем фон кнопки прозрачным, чтобы была видна только картинка
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0, 0, 0, 0));
-        
-        if (_iconTexture) {
-            // Если картинка загрузилась, рисуем её
-            ImTextureID texId = (__bridge void *)_iconTexture;
-            if (ImGui::ImageButton(texId, ImVec2(60, 60))) {
-                MenDeal = !MenDeal;
-            }
-        } else {
-            // Если картинки нет (ошибка загрузки), рисуем текст
-            if (ImGui::Button("NO IMG", ImVec2(60, 60))) {
-                MenDeal = !MenDeal;
-            }
-        }
-        
-        ImGui::PopStyleColor(3);
-        ImGui::End();
         
         ImGui::Render();
-        ImDrawData* draw_data = ImGui::GetDrawData();
-        ImGui_ImplMetal_RenderDrawData(draw_data, commandBuffer, renderEncoder);
-        [renderEncoder endEncoding];
+        ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), commandBuffer, encoder);
+        [encoder endEncoding];
         [commandBuffer presentDrawable:view.currentDrawable];
     }
     [commandBuffer commit];
