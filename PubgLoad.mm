@@ -15,7 +15,7 @@ static PubgLoad *extraInfo;
 {
     [super load];
     
-    // Ждем 10 секунд после запуска, чтобы игра точно прогрузила главное окно
+    // Ждем 10 секунд, чтобы игра прогрузила окно
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         extraInfo = [PubgLoad new];
         [extraInfo createIcon];
@@ -23,7 +23,6 @@ static PubgLoad *extraInfo;
 }
 
 - (void)createIcon {
-    // Берем самое первое окно (корневое), которое не исчезает
     UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
     if (!window) return;
 
@@ -42,7 +41,7 @@ static PubgLoad *extraInfo;
     UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     [_floatingIcon addGestureRecognizer:panGesture];
     
-    // Нажатие (открытие меню)
+    // Нажатие
     UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     [_floatingIcon addGestureRecognizer:tapGesture];
     
@@ -61,11 +60,16 @@ static PubgLoad *extraInfo;
         _vna = [[ImGuiDrawView alloc] init];
         UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
         [window addSubview:_vna.view];
+        // По умолчанию меню скрыто при создании
+        _vna.view.hidden = YES;
+        [ImGuiDrawView showChange:NO];
     }
     
-    // Показываем меню
-    _vna.view.hidden = NO;
-    [ImGuiDrawView showChange:YES];
+    // Логика переключателя (если скрыто - показать, если показано - скрыть)
+    BOOL isHidden = _vna.view.hidden;
+    
+    _vna.view.hidden = !isHidden;
+    [ImGuiDrawView showChange:isHidden];
 }
 
 @end
