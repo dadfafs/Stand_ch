@@ -4,6 +4,7 @@
 
 @interface PubgLoad()
 @property (nonatomic, strong) ImGuiDrawView *vna;
+@property (nonatomic, strong) UIWindow *overlayWindow;
 @property (nonatomic, strong) UIImageView *floatingIcon;
 @end
 
@@ -11,24 +12,38 @@
 
 static PubgLoad *extraInfo;
 
-+ (void)load
-{
++ (void)load {
     [super load];
-    
-    // Ждем 10 секунд, чтобы игра прогрузила окно
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        extraInfo = [PubgLoad new];
-        [extraInfo createIcon];
-    });
+    extraInfo = [PubgLoad new];
+    // Запускаем таймер, который будет проверять каждую секунду: "А не появилось ли окно игры?"
+    [NSTimer scheduledTimerWithTimeInterval:1.0 target:extraInfo selector:@selector(checkAndSpawn) userInfo:nil repeats:YES];
 }
 
-- (void)createIcon {
-    UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
-    if (!window) return;
+- (void)checkAndSpawn {
+    if (_floatingIcon) return; // Уже создали
 
+    // Ищем любое активное окно
+    UIWindow *mainWindow = nil;
+    for (UIWindow *window in [UIApplication sharedApplication].windows) {
+        if (window.isKeyWindow) {
+            mainWindow = window;
+            break;
+        }
+    }
+    if (!mainWindow) return;
+
+    // Создаем прозрачное окно поверх игры
+    _overlayWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    _overlayWindow.windowLevel = UIWindowLevelAlert + 1; // Самый высокий уровень (поверх всего)
+    _overlayWindow.backgroundColor = [UIColor clearColor];
+    _overlayWindow.rootViewController = [[UIViewController alloc] init];
+    _overlayWindow.rootViewController.view.backgroundColor = [UIColor clearColor];
+    [_overlayWindow makeKeyAndVisible];
+
+    // Создаем иконку Леона
     CGFloat size = 60.0;
-    CGFloat startX = window.bounds.size.width - size - 20;
-    CGFloat startY = window.bounds.size.height / 2;
+    CGFloat startX = [UIScreen mainScreen].bounds.size.width - size - 20;
+    CGFloat startY = [UIScreen mainScreen].bounds.size.height / 2;
     
     _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake(startX, startY, size, size)];
     UIImage *img = [UIImage imageNamed:@"icon.png"];
@@ -41,12 +56,11 @@ static PubgLoad *extraInfo;
     UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     [_floatingIcon addGestureRecognizer:panGesture];
     
-    // Нажатие
+    // Нажатие (тумблер меню)
     UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     [_floatingIcon addGestureRecognizer:tapGesture];
     
-    [window addSubview:_floatingIcon];
-    [window bringSubviewToFront:_floatingIcon];
+    [_overlayWindow.rootViewController.view addSubview:_floatingIcon];
 }
 
 - (void)handlePan:(UIPanGestureRecognizer *)pan {
@@ -58,16 +72,10 @@ static PubgLoad *extraInfo;
 - (void)handleTap:(UITapGestureRecognizer *)tap {
     if (!_vna) {
         _vna = [[ImGuiDrawView alloc] init];
-        UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
-        [window addSubview:_vna.view];
-        // По умолчанию меню скрыто при создании
-        _vna.view.hidden = YES;
-        [ImGuiDrawView showChange:NO];
+        [_overlayWindow.rootViewController.view addSubview:_vna.view];
     }
     
-    // Логика переключателя (если скрыто - показать, если показано - скрыть)
     BOOL isHidden = _vna.view.hidden;
-    
     _vna.view.hidden = !isHidden;
     [ImGuiDrawView showChange:isHidden];
 }
