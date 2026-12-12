@@ -1,11 +1,15 @@
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+#import <substrate.h>
+
 #import "CaptainHook.h"
 #import "ImGuiDrawView.h"
 #import "imgui.h"
 #import "imgui_impl_metal.h"
 #import "zzz.h"
+#import "il2cpp.h"
 
 @interface ImGuiDrawView () <MTKViewDelegate>
 @property (nonatomic, strong) id <MTLDevice> device;
@@ -16,22 +20,69 @@
 
 static bool show_wh = false;
 static bool show_aim = false;
-static bool MenDeal = false; // По умолчанию меню скрыто
+static bool MenDeal = true;
+
+// --- ХУКИ АНТИЧИТА ---
+
+// 1. Отключаем запуск античита
+void (*_Install)();
+void Install_Hook() {
+    // Ничего не делаем. Античит не запустится.
+}
+
+// 2. Если проверка системных библиотек все-таки вызвалась - говорим ДА
+bool (*_IsSystemDylib)(void* str);
+bool IsSystemDylib_Hook(void* str) {
+    return true;
+}
+
+uint64_t getRealOffset(uint64_t offset){
+    return offset; 
+}
+
+void setup_anticheat_bypass() {
+    Il2CppAttach();
+    Il2CppMethod& getClass(const char* namespaze, const char* className);
+    uint64_t getMethod(const char* methodName, int argsCount);
+
+    Il2CppMethod methodAccess("Project.Plugins_d.dll");
+
+    // Хукаем Install
+    uint64_t installOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("Install", 0);
+    MSHookFunction((void *)getRealOffset(installOffset), (void *)Install_Hook, (void **)&_Install);
+
+    // Хукаем IsSystemDylib
+    uint64_t isSysOffset = methodAccess.getClass("Axlebolt.Standoff.Anitcheat", "SRIosAc").getMethod("IsSystemDylib", 1);
+    MSHookFunction((void *)getRealOffset(isSysOffset), (void *)IsSystemDylib_Hook, (void **)&_IsSystemDylib);
+}
+
+// --- КОНЕЦ ХУКОВ ---
 
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil
 {
     self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
+
     _device = MTLCreateSystemDefaultDevice();
     _commandQueue = [_device newCommandQueue];
+
     if (!self.device) abort();
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
+
     ImGui::StyleColorsClassic();
     
     ImFont* font = io.Fonts->AddFontFromMemoryCompressedTTF((void*)zzz_compressed_data, zzz_compressed_size, 60.0f, NULL, io.Fonts->GetGlyphRangesVietnamese());
+    
     ImGui_ImplMetal_Init(_device);
+
+    // Запускаем байпас при инициализации меню
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        setup_anticheat_bypass();
+    });
+
     return self;
 }
 
