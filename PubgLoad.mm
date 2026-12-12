@@ -1,7 +1,9 @@
 #import "PubgLoad.h"
 #import <UIKit/UIKit.h>
 #import <mach-o/dyld.h>
+#import <string>
 #import <mach/mach.h>
+
 #import "ImGuiDrawView.h"
 #import "il2cpp.h"
 
@@ -58,13 +60,13 @@ static PubgLoad *extraInfo = nil;
 + (void)load {
     [super load];
     
-    // 1. ПАТЧИМ АНТИЧИТ ЧЕРЕЗ 5 СЕКУНД (когда движок загрузился, но сканер еще не сработал)
+    // 1. ПАТЧИМ АНТИЧИТ ЧЕРЕЗ 5 СЕКУНД
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         patch_anticheat_early();
     });
 
-    // 2. ПОКАЗЫВАЕМ ИКОНКУ ЧЕРЕЗ 12 СЕКУНД
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    // 2. ПОКАЗЫВАЕМ ИКОНКУ ЧЕРЕЗ 10 СЕКУНД
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIWindow *mainWindow = [UIApplication sharedApplication].windows.firstObject;
         if (!mainWindow) return;
         
@@ -84,10 +86,9 @@ static PubgLoad *extraInfo = nil;
     CGFloat size = 60.0;
     _floatingIcon = [[UIImageView alloc] initWithFrame:CGRectMake([UIScreen mainScreen].bounds.size.width - size - 20, [UIScreen mainScreen].bounds.size.height / 2, size, size)];
     
-    // Временно используем системную иконку геймпада
-    UIImage *img = [UIImage systemImageNamed:@"gamecontroller.fill"];
+    UIImage *img = [UIImage imageNamed:@"icon.png"];
+    if (!img) img = [UIImage systemImageNamed:@"gamecontroller.fill"];
     _floatingIcon.image = img;
-    _floatingIcon.tintColor = [UIColor redColor]; 
     _floatingIcon.userInteractionEnabled = YES;
     _floatingIcon.contentMode = UIViewContentModeScaleAspectFit;
     _floatingIcon.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.5];
